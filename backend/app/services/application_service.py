@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 
 from sqlalchemy import select
@@ -11,7 +12,8 @@ from app.models.decision import ApplicationDecision
 from app.models.explanation import ApplicationExplanation
 from app.schemas.application import ApplicationCreate, ApplicationRead, ApplicationReportRead
 from app.schemas.consent import ConsentCreate, ConsentRead
-from app.services.ai_service import score_application
+from app.services.ai_service import UnderwritingInput, score_application
+from app.services.llm_explanation_service import generate_underwriting_narrative
 
 
 def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCreate) -> ApplicationRead:
@@ -25,12 +27,19 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
     db.add(application)
     db.flush()
 
-    ai_result = score_application(
+    ai_result = score_application(UnderwritingInput(
         product_type=payload.product_type,
         requested_amount=payload.requested_amount,
         loan_term_months=payload.loan_term_months,
         purpose=payload.purpose,
-    )
+        monthly_income=payload.monthly_income,
+        existing_monthly_debt=payload.existing_monthly_debt,
+        credit_score=payload.credit_score,
+        employment_months=payload.employment_months,
+        email_age_months=payload.email_age_months,
+        device_consistency=payload.device_consistency,
+        professional_score=payload.professional_score,
+    ))
 
     decision = ApplicationDecision(
         application_id=application.id,
@@ -38,10 +47,30 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
         score=ai_result.score,
         reason=ai_result.reason,
     )
+    narrative, narrative_source = generate_underwriting_narrative(
+        UnderwritingInput(
+            product_type=payload.product_type, requested_amount=payload.requested_amount,
+            loan_term_months=payload.loan_term_months, purpose=payload.purpose,
+            monthly_income=payload.monthly_income, existing_monthly_debt=payload.existing_monthly_debt,
+            credit_score=payload.credit_score, employment_months=payload.employment_months,
+            email_age_months=payload.email_age_months, device_consistency=payload.device_consistency,
+            professional_score=payload.professional_score,
+        ),
+        ai_result,
+    )
     explanation = ApplicationExplanation(
         application_id=application.id,
-        summary=ai_result.explanation,
-        details=f"product_type={payload.product_type};purpose={payload.purpose}",
+        summary=narrative,
+        details=json.dumps({
+            "risk_score": ai_result.risk_score,
+            "fraud_score": ai_result.fraud_score,
+            "alternative_trust_score": ai_result.alternative_trust_score,
+            "risk_band": ai_result.risk_band,
+            "fraud_reasons": ai_result.fraud_reasons,
+            "contributing_factors": ai_result.contributing_factors,
+            "model_version": ai_result.model_version,
+            "narrative_source": narrative_source,
+        }),
     )
     db.add(decision)
     db.add(explanation)
@@ -51,7 +80,7 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
 
 
 def list_applications(db: Session, user_id: uuid.UUID) -> list[ApplicationRead]:
-    rows = db.scalars(select(UnderwritingApplication).where(UnderwritingApplication.user_id == user_id)).all()
+    rows = db.scalars(select(UnderwritingApplication).where(UnderwritingApplication.user_id == user_id).order_by(UnderwritingApplication.created_at.desc())).all()
     return [ApplicationRead.model_validate(row) for row in rows]
 
 
@@ -86,6 +115,12 @@ def get_application_report(db: Session, user_id: uuid.UUID, application_id: uuid
     decision = db.scalar(select(ApplicationDecision).where(ApplicationDecision.application_id == application_id))
     explanation = db.scalar(select(ApplicationExplanation).where(ApplicationExplanation.application_id == application_id))
 
+    detail_data: dict[str, object] = {}
+    if explanation:
+        try:
+            detail_data = json.loads(explanation.details)
+        except json.JSONDecodeError:
+            pass
     return ApplicationReportRead(
         id=application.id,
         user_id=application.user_id,
@@ -101,4 +136,11 @@ def get_application_report(db: Session, user_id: uuid.UUID, application_id: uuid
         reason=decision.reason if decision else "No decision generated yet",
         explanation_summary=explanation.summary if explanation else "No explanation generated yet",
         explanation_details=explanation.details if explanation else "",
+        risk_score=float(detail_data.get("risk_score", 0)),
+        fraud_score=float(detail_data.get("fraud_score", 0)),
+        alternative_trust_score=float(detail_data.get("alternative_trust_score", 0)),
+        risk_band=str(detail_data.get("risk_band", "pending")),
+        fraud_reasons=list(detail_data.get("fraud_reasons", [])),
+        contributing_factors=list(detail_data.get("contributing_factors", [])),
+        model_version=str(detail_data.get("model_version", "unavailable")),
     )

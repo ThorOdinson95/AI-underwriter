@@ -8,6 +8,13 @@ export type ApplicationPayload = {
   requested_amount: number
   loan_term_months: number
   purpose: string
+  monthly_income: number
+  existing_monthly_debt: number
+  credit_score?: number
+  employment_months: number
+  email_age_months: number
+  device_consistency: number
+  professional_score: number
 }
 
 export type ApplicationRecord = {
@@ -57,4 +64,11 @@ export type UnderwritingReport = {
   reason: string
   explanation_summary: string
   explanation_details: string
+  risk_score: number
+  fraud_score: number
+  alternative_trust_score: number
+  risk_band: string
+  fraud_reasons: string[]
+  contributing_factors: string[]
+  model_version: string
 }

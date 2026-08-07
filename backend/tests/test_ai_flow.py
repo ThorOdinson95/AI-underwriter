@@ -47,3 +47,11 @@ def test_application_creation_generates_ai_decision_and_explanation() -> None:
     summary_response = client.get("/api/dashboard/summary", headers=headers)
     assert summary_response.status_code == 200
     assert summary_response.json()["applications_total"] == 1
+
+    report_response = client.get(f"/api/applications/{application_response.json()['id']}/report", headers=headers)
+    assert report_response.status_code == 200
+    report = report_response.json()
+    assert 0 <= report["risk_score"] <= 100
+    assert 0 <= report["fraud_score"] <= 100
+    assert 0 <= report["alternative_trust_score"] <= 100
+    assert report["model_version"]

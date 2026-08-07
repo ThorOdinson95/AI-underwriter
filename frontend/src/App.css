@@ -116,6 +116,16 @@
   color: white;
 }
 
+.input-row, .score-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.score-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.score-row div { background: rgba(15, 23, 42, .7); padding: .7rem; border-radius: 10px; display: grid; gap: .2rem; }
+.score-row span { color: #94a3b8; font-size: .75rem; text-transform: uppercase; }
+.score-row strong { font-size: 1.35rem; color: #f8fafc; }
+.risk-band { text-transform: uppercase; font-size: .7rem; border-radius: 99px; padding: .2rem .5rem; margin-left: .35rem; background: #475569; }
+.risk-band.low { background: #15803d; }.risk-band.moderate { background: #b45309; }.risk-band.high { background: #b91c1c; }
+.application-item { color: #cbd5e1; background: transparent; border: 0; padding: .35rem 0; cursor: pointer; text-align: left; font: inherit; }
+.application-item:hover, .application-item.selected { color: #c4b5fd; }
+
 .checkbox-row {
   display: flex;
   align-items: center;

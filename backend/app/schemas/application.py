@@ -14,6 +14,13 @@ class ApplicationCreate(BaseModel):
     requested_amount: float = Field(gt=0)
     loan_term_months: int = Field(gt=0)
     purpose: str = Field(min_length=2)
+    monthly_income: float = Field(default=5000, gt=0, description="Verified or self-reported monthly income")
+    existing_monthly_debt: float = Field(default=0, ge=0)
+    credit_score: int | None = Field(default=None, ge=300, le=850)
+    employment_months: int = Field(default=24, ge=0)
+    email_age_months: int = Field(default=24, ge=0)
+    device_consistency: float = Field(default=0.9, ge=0, le=1)
+    professional_score: float = Field(default=0.7, ge=0, le=1)
 
 
 class ApplicationRead(BaseModel):
@@ -47,3 +54,10 @@ class ApplicationReportRead(BaseModel):
     reason: str
     explanation_summary: str
     explanation_details: str
+    risk_score: float = 0
+    fraud_score: float = 0
+    alternative_trust_score: float = 0
+    risk_band: str = "pending"
+    fraud_reasons: list[str] = Field(default_factory=list)
+    contributing_factors: list[str] = Field(default_factory=list)
+    model_version: str = "unavailable"

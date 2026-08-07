@@ -8,6 +8,13 @@ const emptyApplication: ApplicationPayload = {
   requested_amount: 15000,
   loan_term_months: 24,
   purpose: 'debt_consolidation',
+  monthly_income: 5000,
+  existing_monthly_debt: 300,
+  credit_score: 720,
+  employment_months: 36,
+  email_age_months: 48,
+  device_consistency: 0.92,
+  professional_score: 0.78,
 }
 
 const emptyConsent: ConsentPayload = {
@@ -23,6 +30,7 @@ function App() {
   const [consents, setConsents] = useState<ConsentRecord[]>([])
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [report, setReport] = useState<UnderwritingReport | null>(null)
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null)
   const [form, setForm] = useState<ApplicationPayload>(emptyApplication)
   const [consentForm, setConsentForm] = useState<ConsentPayload>(emptyConsent)
   const [statusMessage, setStatusMessage] = useState('')
@@ -76,19 +84,24 @@ function App() {
       setConsents(consentsResponse.data)
       setSummary(summaryResponse.data)
 
-      if (applicationsResponse.data.length > 0) {
-        const latestApplication = applicationsResponse.data[0]
-        try {
-          const reportResponse = await axios.get<UnderwritingReport>(`/api/applications/${latestApplication.id}/report`, { headers })
-          setReport(reportResponse.data)
-        } catch {
-          setReport(null)
-        }
-      } else {
-        setReport(null)
-      }
+      const reportId = selectedApplicationId ?? applicationsResponse.data[0]?.id
+      if (reportId) await loadReport(reportId, authToken)
+      else setReport(null)
     } catch {
       setStatusMessage('Unable to load underwriting data.')
+    }
+  }
+
+  const loadReport = async (applicationId: string, authToken = token) => {
+    if (!authToken) return
+    try {
+      const response = await axios.get<UnderwritingReport>(`/api/applications/${applicationId}/report`, { headers: { Authorization: `Bearer ${authToken}` } })
+      setReport(response.data)
+      setSelectedApplicationId(applicationId)
+    } catch (error) {
+      setReport(null)
+      const detail = axios.isAxiosError(error) ? error.response?.data?.detail : null
+      setStatusMessage(typeof detail === 'string' ? `Report unavailable: ${detail}` : 'Report unavailable. Refresh and try again.')
     }
   }
 
@@ -105,14 +118,7 @@ function App() {
       })
       setApplications((current) => [response.data, ...current])
 
-      try {
-        const reportResponse = await axios.get<UnderwritingReport>(`/api/applications/${response.data.id}/report`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        setReport(reportResponse.data)
-      } catch {
-        setReport(null)
-      }
+      await loadReport(response.data.id, token)
 
       setStatusMessage(`Application created: ${response.data.product_type}`)
     } catch {
@@ -173,11 +179,17 @@ function App() {
             <h2>Latest underwriting report</h2>
             {report ? (
               <div className="stacked-form">
-                <p><strong>Decision:</strong> {report.decision}</p>
-                <p><strong>Score:</strong> {report.score.toFixed(2)}</p>
+                <div className="score-row">
+                  <div><span>Risk</span><strong>{report.risk_score.toFixed(0)}</strong></div>
+                  <div><span>Fraud</span><strong>{report.fraud_score.toFixed(0)}</strong></div>
+                  <div><span>Trust</span><strong>{report.alternative_trust_score.toFixed(0)}</strong></div>
+                </div>
+                <p><strong>Decision:</strong> {report.decision} <span className={`risk-band ${report.risk_band}`}>{report.risk_band}</span></p>
                 <p><strong>Reason:</strong> {report.reason}</p>
                 <p><strong>Explanation:</strong> {report.explanation_summary}</p>
-                <p><small>Product: {report.product_type} • {report.requested_amount}</small></p>
+                <p><strong>Key factors:</strong> {report.contributing_factors.join(' • ') || 'No factors available'}</p>
+                {report.fraud_reasons.length > 0 ? <p><strong>Fraud signals:</strong> {report.fraud_reasons.join(' • ')}</p> : <p><strong>Fraud signals:</strong> None detected</p>}
+                <p><small>Model: {report.model_version} • Product: {report.product_type} • ${report.requested_amount}</small></p>
               </div>
             ) : (
               <p>No report generated yet. Create an application to see the AI underwriting result.</p>
@@ -209,6 +221,14 @@ function App() {
                 onChange={(event) => setForm({ ...form, purpose: event.target.value })}
                 placeholder="Purpose"
               />
+              <div className="input-row">
+                <input type="number" value={form.monthly_income} onChange={(event) => setForm({ ...form, monthly_income: Number(event.target.value) })} placeholder="Monthly income" />
+                <input type="number" value={form.existing_monthly_debt} onChange={(event) => setForm({ ...form, existing_monthly_debt: Number(event.target.value) })} placeholder="Monthly debt" />
+              </div>
+              <div className="input-row">
+                <input type="number" value={form.credit_score ?? ''} onChange={(event) => setForm({ ...form, credit_score: Number(event.target.value) || undefined })} placeholder="Credit score (optional)" />
+                <input type="number" value={form.employment_months} onChange={(event) => setForm({ ...form, employment_months: Number(event.target.value) })} placeholder="Employment months" />
+              </div>
               <button className="primary-link" type="submit">Create application</button>
             </form>
           </article>
@@ -244,7 +264,7 @@ function App() {
             <h2>Recent applications</h2>
             <ul>
               {applications.length === 0 ? <li>No applications yet.</li> : applications.map((application) => (
-                <li key={application.id}>{application.product_type} • ${application.requested_amount}</li>
+                <li key={application.id}><button className={selectedApplicationId === application.id ? 'application-item selected' : 'application-item'} onClick={() => loadReport(application.id)}>{application.product_type} • ${application.requested_amount} <small>{new Date(application.created_at).toLocaleDateString()}</small></button></li>
               ))}
             </ul>
           </article>

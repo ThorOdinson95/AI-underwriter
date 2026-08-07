@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     postgres_password: str = "postgres"
     postgres_db: str = "underwriting"
 
+    # The LLM writes a customer-facing explanation only. It is never used to
+    # calculate risk, detect fraud, or make an approval decision.
+    ollama_enabled: bool = False
+    ollama_host: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:8b"
+    ollama_timeout_seconds: float = 60.0
+
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost:5173"])
 
     @field_validator("cors_origins", mode="before")
