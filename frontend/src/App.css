@@ -43,6 +43,9 @@
   gap: 1rem;
   align-items: center;
 }
+.page-nav { display: flex; gap: .5rem; border-bottom: 1px solid rgba(148, 163, 184, .2); padding-bottom: .75rem; }
+.nav-tab { border: 0; border-radius: 9px; padding: .55rem .8rem; color: #cbd5e1; background: transparent; cursor: pointer; font: inherit; font-weight: 600; }.nav-tab.active { color: #fff; background: #4f46e5; }
+.workspace-page .operations-only, .operations-page .workspace-only { display: none; }
 
 .primary-link,
 .secondary-link {
@@ -115,6 +118,8 @@
   background: rgba(15, 23, 42, 0.85);
   color: white;
 }
+.stacked-form label { display: grid; gap: .35rem; color: #cbd5e1; font-size: .85rem; }
+.auth-card { width: min(520px, 100%); }
 
 .input-row, .score-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .score-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -125,6 +130,16 @@
 .risk-band.low { background: #15803d; }.risk-band.moderate { background: #b45309; }.risk-band.high { background: #b91c1c; }
 .application-item { color: #cbd5e1; background: transparent; border: 0; padding: .35rem 0; cursor: pointer; text-align: left; font: inherit; }
 .application-item:hover, .application-item.selected { color: #c4b5fd; }
+.agent-timeline { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .45rem; }
+.agent-timeline li { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem .7rem; border-left: 2px solid #8b5cf6; background: rgba(15, 23, 42, .5); text-transform: capitalize; }
+.agent-timeline span { color: #86efac; font-size: .78rem; }
+.agent-note { color: #94a3b8 !important; font-size: .82rem; }
+.flow-caption { color: #94a3b8 !important; font-size: .82rem; margin-bottom: .65rem !important; }
+.flow-statuses { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
+.flow-statuses li { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: .45rem; text-transform: capitalize; }
+.flow-statuses small { color: #94a3b8; text-transform: none; }
+.flow-dot { width: .55rem; height: .55rem; border-radius: 50%; background: #ef4444; }.flow-dot.ready { background: #22c55e; box-shadow: 0 0 12px #22c55e; }
+.engine-badge { border-radius: 999px; padding: .2rem .55rem; font-size: .78rem; font-weight: 700; }.engine-badge.ollama { background: #14532d; color: #bbf7d0; }.engine-badge.fallback { background: #78350f; color: #fde68a; }
 
 .checkbox-row {
   display: flex;

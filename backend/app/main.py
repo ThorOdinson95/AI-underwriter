@@ -7,6 +7,7 @@ from app.api.application import router as application_router
 from app.api.auth import router as auth_router
 from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
+from app.api.records import router as records_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.database.session import init_db
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=settings.api_prefix)
     app.include_router(application_router, prefix=settings.api_prefix)
     app.include_router(dashboard_router, prefix=settings.api_prefix)
+    app.include_router(records_router, prefix=settings.api_prefix)
 
     @app.get("/")
     async def root() -> dict[str, str]:

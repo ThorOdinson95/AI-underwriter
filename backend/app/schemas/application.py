@@ -61,3 +61,5 @@ class ApplicationReportRead(BaseModel):
     fraud_reasons: list[str] = Field(default_factory=list)
     contributing_factors: list[str] = Field(default_factory=list)
     model_version: str = "unavailable"
+    narrative_source: str = "unavailable"
+    agent_events: list[dict[str, object]] = Field(default_factory=list)

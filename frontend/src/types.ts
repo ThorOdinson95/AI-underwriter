@@ -71,4 +71,32 @@ export type UnderwritingReport = {
   fraud_reasons: string[]
   contributing_factors: string[]
   model_version: string
+  narrative_source: string
+  agent_events: AgentEvent[]
+}
+
+export type StorageSummary = {
+  audit_events: number
+  encrypted_records: number
+}
+
+export type FlowStatus = {
+  status: 'operational' | 'unavailable'
+  detail: string
+}
+
+export type SystemStatus = Record<'database' | 'encryption' | 'ml' | 'agents' | 'ollama', FlowStatus>
+
+export type AgentEvent = {
+  event_type: string
+  details: Record<string, unknown>
+  created_at: string
+}
+
+export type AuditEvent = {
+  id: string
+  application_id: string | null
+  event_type: string
+  details: string
+  created_at: string
 }

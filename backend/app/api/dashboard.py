@@ -24,7 +24,7 @@ def create_decision_endpoint(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> DecisionRead:
     try:
-        return create_decision(db, application_id, payload)
+        return create_decision(db, application_id, current_user.id, payload)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -37,7 +37,7 @@ def create_explanation_endpoint(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ExplanationRead:
     try:
-        return create_explanation(db, application_id, payload)
+        return create_explanation(db, application_id, current_user.id, payload)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

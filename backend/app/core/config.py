@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
     ollama_timeout_seconds: float = 60.0
+    # Supply a unique Fernet key through DATA_ENCRYPTION_KEY outside development.
+    data_encryption_key: str = "ZGV2ZWxvcG1lbnQta2V5LTMyeW1hdGVyaWFsISE="
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost:5173"])
 
@@ -37,6 +39,14 @@ class Settings(BaseSettings):
     def parse_cors_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("debug", mode="before")
+    @classmethod
+    def parse_debug(cls, value: object) -> object:
+        """Tolerate hosting providers that set DEBUG to a deployment label."""
+        if isinstance(value, str) and value.lower() in {"release", "production", "staging"}:
+            return False
         return value
 
 

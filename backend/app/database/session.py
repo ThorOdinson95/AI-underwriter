@@ -18,7 +18,10 @@ connect_args = {}
 poolclass = None
 if DATABASE_URL.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
-    poolclass = StaticPool
+    # A StaticPool is required for an in-memory test database, but sharing one
+    # connection across concurrent web requests corrupts file-backed SQLite.
+    if DATABASE_URL in {"sqlite://", "sqlite:///:memory:"}:
+        poolclass = StaticPool
 
 engine = create_engine(
     DATABASE_URL,

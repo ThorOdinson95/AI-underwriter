@@ -13,8 +13,8 @@ from app.schemas.decision import DecisionCreate, DecisionRead
 from app.schemas.explanation import ExplanationCreate, ExplanationRead
 
 
-def create_decision(db: Session, application_id: uuid.UUID, payload: DecisionCreate) -> DecisionRead:
-    application = db.get(UnderwritingApplication, application_id)
+def create_decision(db: Session, application_id: uuid.UUID, user_id: uuid.UUID, payload: DecisionCreate) -> DecisionRead:
+    application = db.scalar(select(UnderwritingApplication).where(UnderwritingApplication.id == application_id, UnderwritingApplication.user_id == user_id))
     if application is None:
         raise ValueError("Application not found")
 
@@ -39,8 +39,8 @@ def create_decision(db: Session, application_id: uuid.UUID, payload: DecisionCre
     return DecisionRead.model_validate(decision)
 
 
-def create_explanation(db: Session, application_id: uuid.UUID, payload: ExplanationCreate) -> ExplanationRead:
-    application = db.get(UnderwritingApplication, application_id)
+def create_explanation(db: Session, application_id: uuid.UUID, user_id: uuid.UUID, payload: ExplanationCreate) -> ExplanationRead:
+    application = db.scalar(select(UnderwritingApplication).where(UnderwritingApplication.id == application_id, UnderwritingApplication.user_id == user_id))
     if application is None:
         raise ValueError("Application not found")
 

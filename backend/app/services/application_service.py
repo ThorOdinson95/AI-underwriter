@@ -12,8 +12,9 @@ from app.models.decision import ApplicationDecision
 from app.models.explanation import ApplicationExplanation
 from app.schemas.application import ApplicationCreate, ApplicationRead, ApplicationReportRead
 from app.schemas.consent import ConsentCreate, ConsentRead
-from app.services.ai_service import UnderwritingInput, score_application
-from app.services.llm_explanation_service import generate_underwriting_narrative
+from app.services.ai_service import UnderwritingInput
+from app.agents.manager_agent import ManagerAgent
+from app.services.audit_service import log_event, store_encrypted_record
 
 
 def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCreate) -> ApplicationRead:
@@ -26,8 +27,10 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
     )
     db.add(application)
     db.flush()
+    store_encrypted_record(db, user_id, application.id, "application_profile", payload.model_dump())
+    log_event(db, user_id, "application.created", application.id, product_type=payload.product_type)
 
-    ai_result = score_application(UnderwritingInput(
+    profile = UnderwritingInput(
         product_type=payload.product_type,
         requested_amount=payload.requested_amount,
         loan_term_months=payload.loan_term_months,
@@ -39,7 +42,9 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
         email_age_months=payload.email_age_months,
         device_consistency=payload.device_consistency,
         professional_score=payload.professional_score,
-    ))
+    )
+    agent_run = ManagerAgent().run(profile)
+    ai_result = agent_run.assessment
 
     decision = ApplicationDecision(
         application_id=application.id,
@@ -47,17 +52,7 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
         score=ai_result.score,
         reason=ai_result.reason,
     )
-    narrative, narrative_source = generate_underwriting_narrative(
-        UnderwritingInput(
-            product_type=payload.product_type, requested_amount=payload.requested_amount,
-            loan_term_months=payload.loan_term_months, purpose=payload.purpose,
-            monthly_income=payload.monthly_income, existing_monthly_debt=payload.existing_monthly_debt,
-            credit_score=payload.credit_score, employment_months=payload.employment_months,
-            email_age_months=payload.email_age_months, device_consistency=payload.device_consistency,
-            professional_score=payload.professional_score,
-        ),
-        ai_result,
-    )
+    narrative, narrative_source = agent_run.narrative, agent_run.narrative_source
     explanation = ApplicationExplanation(
         application_id=application.id,
         summary=narrative,
@@ -74,6 +69,8 @@ def create_application(db: Session, user_id: uuid.UUID, payload: ApplicationCrea
     )
     db.add(decision)
     db.add(explanation)
+    for agent, details in agent_run.stages:
+        log_event(db, user_id, f"agent.{agent}.completed", application.id, **details)
     db.commit()
     db.refresh(application)
     return ApplicationRead.model_validate(application)
@@ -92,6 +89,7 @@ def create_consent(db: Session, user_id: uuid.UUID, payload: ConsentCreate) -> C
         purpose=payload.purpose,
     )
     db.add(consent)
+    log_event(db, user_id, "consent.recorded", consent_type=payload.consent_type, granted=payload.granted)
     db.commit()
     db.refresh(consent)
     return ConsentRead.model_validate(consent)
@@ -121,6 +119,7 @@ def get_application_report(db: Session, user_id: uuid.UUID, application_id: uuid
             detail_data = json.loads(explanation.details)
         except json.JSONDecodeError:
             pass
+    agent_events = list_events_for_application(db, user_id, application_id)
     return ApplicationReportRead(
         id=application.id,
         user_id=application.user_id,
@@ -143,4 +142,27 @@ def get_application_report(db: Session, user_id: uuid.UUID, application_id: uuid
         fraud_reasons=list(detail_data.get("fraud_reasons", [])),
         contributing_factors=list(detail_data.get("contributing_factors", [])),
         model_version=str(detail_data.get("model_version", "unavailable")),
+        narrative_source=str(detail_data.get("narrative_source", "unavailable")),
+        agent_events=agent_events,
     )
+
+
+def list_events_for_application(db: Session, user_id: uuid.UUID, application_id: uuid.UUID) -> list[dict[str, object]]:
+    """Return the user-owned orchestration trace, never the raw applicant profile."""
+    from app.models.audit import AuditEvent
+
+    rows = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.user_id == user_id, AuditEvent.application_id == application_id)
+        .order_by(AuditEvent.created_at.asc())
+    ).all()
+    trace: list[dict[str, object]] = []
+    for row in rows:
+        if not row.event_type.startswith("agent."):
+            continue
+        try:
+            details = json.loads(row.details)
+        except json.JSONDecodeError:
+            details = {}
+        trace.append({"event_type": row.event_type, "details": details, "created_at": row.created_at.isoformat()})
+    return trace
